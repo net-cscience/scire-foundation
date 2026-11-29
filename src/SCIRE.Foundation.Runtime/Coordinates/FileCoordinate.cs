@@ -7,8 +7,10 @@ namespace SCIRE.Foundation.Runtime.Coordinates;
 /// <summary>A registered file in one collection schema.</summary>
 public sealed class FileCoordinate : CoordinateBase, IDiscreteCoordinate<Guid, ExactTolerance>
 {
-    public Guid SchemaId { get; }
-    public Guid SourceId { get; }
+    private FileCoordinate() { }
+
+    public Guid SchemaId { get; private set; }
+    public Guid SourceId { get; private set; }
 
     public Guid Value => SourceId;
     public ExactTolerance Tolerance => ExactTolerance.Instance;

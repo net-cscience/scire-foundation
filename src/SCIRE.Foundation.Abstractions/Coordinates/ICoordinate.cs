@@ -10,20 +10,15 @@ namespace SCIRE.Foundation.Abstractions.Coordinates;
 /// The concrete Coordinate type defines the structure of the referenced point.
 /// Every Coordinate belongs to exactly one Context, while Source relationships remain specific to concrete Coordinate types.
 /// </remarks>
-public interface ICoordinate : IIdentifiable, IComparable
+public interface ICoordinate : IIdentifiable
 {
-    /// <summary>
-    /// Gets the stable identifier of the Context containing this Coordinate.
-    /// </summary>
     Guid ContextId { get; }
-
-    /// <summary>
-    /// Gets the Context whose universe gives this Coordinate its meaning.
-    /// </summary>
     IContext Context { get; }
 
-    /// <summary>Compares point values. A null tolerance uses each observation's own tolerance.</summary>
-    /// <returns>True when the comparison yields either Equal or NotEqual.</returns>
+    bool TryCompareValues(
+        ICoordinate other,
+        ICoordinateTolerance? tolerance,
+        out CoordinateRelation? relation);
 }
 
 public interface ICoordinate<out TTolerance> : ICoordinate

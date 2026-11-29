@@ -2,11 +2,21 @@ using SCIRE.Foundation.Abstractions.Identity;
 
 namespace SCIRE.Foundation.Runtime.Coordinates;
 
-/// <summary>An identified shot bounded by two points on a file timeline.</summary>
 public sealed class FileShot : IIdentifiable
 {
-    public Guid Id { get; }
-    public FileTimeSpan Bounds { get; }
+    private FileTimeSpan? _bounds;
+
+    private FileShot() { }
+
+    public Guid Id { get; private set; }
+    public Guid SchemaId { get; private set; }
+    public Guid SourceId { get; private set; }
+    public Guid StartId { get; private set; }
+    public Guid EndId { get; private set; }
+
+    public FileTimeCoordinate Start { get; private set; } = null!;
+    public FileTimeCoordinate End { get; private set; } = null!;
+    public FileTimeSpan Bounds => _bounds ??= new FileTimeSpan(Start, End);
 
     public FileShot(Guid id, FileTimeSpan bounds)
     {
@@ -15,7 +25,13 @@ public sealed class FileShot : IIdentifiable
 
         ArgumentNullException.ThrowIfNull(bounds);
 
+        _bounds = bounds;
         Id = id;
-        Bounds = bounds;
+        Start = bounds.Start;
+        End = bounds.End;
+        StartId = Start.Id;
+        EndId = End.Id;
+        SchemaId = Start.SchemaId;
+        SourceId = Start.SourceId;
     }
 }

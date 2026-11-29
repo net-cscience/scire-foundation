@@ -6,8 +6,17 @@ namespace SCIRE.Foundation.Runtime.Coordinates;
 /// <summary>A time offset with its observation uncertainty.</summary>
 public sealed class TimeCoordinate : CoordinateBase, IContinuousCoordinate<TimeSpan, TimeTolerance>
 {
-    public TimeSpan Value { get; }
-    public TimeTolerance Tolerance { get; }
+    private TimeCoordinate() { }
+
+    /// <summary>
+    /// The time offset.
+    /// </summary>
+    public TimeSpan Value { get; private set; }
+
+    /// <summary>
+    /// The uncertainty on either side of the observed time.
+    /// </summary>
+    public TimeTolerance Tolerance { get; private set; } = TimeTolerance.Default;
 
     public TimeCoordinate(Guid id, ContextBase context, TimeSpan value, TimeTolerance? tolerance = null)
         : base(id, context)

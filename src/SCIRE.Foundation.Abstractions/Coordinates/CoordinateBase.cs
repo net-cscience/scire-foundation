@@ -50,4 +50,44 @@ public abstract class CoordinateBase : ICoordinate
 
     /// <inheritdoc />
     IContext ICoordinate.Context => this.Context;
+
+    public bool TryCompareValues(
+        ICoordinate other,
+        ICoordinateTolerance? tolerance,
+        out CoordinateRelation? relation)
+    {
+        relation = null;
+
+        if (other is not CoordinateBase point || point.GetType() != GetType() || point.ContextId != ContextId)
+        {
+            return false;
+        }
+
+        relation = CompareValuesCore(point, tolerance);
+        return relation.HasValue;
+    }
+
+    protected abstract CoordinateRelation? CompareValuesCore(
+        CoordinateBase other,
+        ICoordinateTolerance? tolerance);
+
+    /// <summary>
+    /// Binds the Coordinate to the specified Context.
+    /// </summary>
+    /// <param name="context">The Context to bind the Coordinate to.</param>
+    /// <exception cref="ArgumentNullException">
+    /// Thrown when <paramref name="context"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentException">
+    /// Thrown when the Context is not the same as the one associated with this Coordinate.
+    /// </exception>
+    public void BindContext(ContextBase context)
+    {
+        ArgumentNullException.ThrowIfNull(context);
+
+        if (context.Id != ContextId)
+            throw new ArgumentException("The coordinate belongs to another context.", nameof(context));
+
+        Context = context;
+    }
 }
