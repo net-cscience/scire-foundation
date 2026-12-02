@@ -1,7 +1,9 @@
+using SCIRE.Foundation.Abstractions.Context;
 using SCIRE.Foundation.Abstractions.Coordinates;
 
 namespace SCIRE.Foundation.Runtime.Coordinates;
 
+/// <summary>A scoped point on a file timeline, composed of a file locator and a time offset.</summary>
 public sealed class FileTimeCoordinate : CoordinateBase, ICoordinate<FileTimeTolerance>
 {
     private readonly List<FrameShot> _shotLinks = [];
@@ -9,15 +11,12 @@ public sealed class FileTimeCoordinate : CoordinateBase, ICoordinate<FileTimeTol
 
     private FileTimeCoordinate() { }
 
-    public Guid FileId { get; private set; }
-    public Guid TimeId { get; private set; }
     public Guid SchemaId { get; private set; }
-    public Guid SourceId { get; private set; }
 
     public FileCoordinate File { get; private set; } = null!;
     public TimeCoordinate Time { get; private set; } = null!;
     public FileTimeTolerance Tolerance =>
-        _tolerance ??= new FileTimeTolerance(File.Tolerance, Time.Tolerance);
+        _tolerance ??= new FileTimeTolerance(ExactTolerance.Instance, Time.Tolerance);
 
     public IReadOnlyCollection<FrameShot> ShotLinks => _shotLinks;
 
@@ -28,43 +27,25 @@ public sealed class FileTimeCoordinate : CoordinateBase, ICoordinate<FileTimeTol
         _ => throw new InvalidOperationException("The point belongs to several shots. Use ShotLinks.")
     };
 
-    public FileTimeCoordinate(Guid id, FileCoordinate file, TimeCoordinate time)
-        : base(id, (file ?? throw new ArgumentNullException(nameof(file))).Context)
+    public FileTimeCoordinate(Guid id, ContextBase context, Guid schemaId, FileCoordinate file, TimeCoordinate time)
+        : base(id, context)
     {
-        ArgumentNullException.ThrowIfNull(time);
-
-        if (time.ContextId != ContextId)
-            throw new ArgumentException("The axes belong to different contexts.", nameof(time));
-
-        File = file;
-        Time = time;
-        FileId = file.Id;
-        TimeId = time.Id;
-        SchemaId = file.SchemaId;
-        SourceId = file.SourceId;
+        if (schemaId == Guid.Empty)
+            throw new ArgumentException("A file-time point requires a schema ID.", nameof(schemaId));
+        SchemaId = schemaId;
+        File = file ?? throw new ArgumentNullException(nameof(file));
+        Time = time ?? throw new ArgumentNullException(nameof(time));
     }
 
-    public FileTimeCoordinate(Guid id, FileCoordinate file, TimeSpan time)
-        : this(id, file, new TimeCoordinate(
-            Guid.CreateVersion7(),
-            (file ?? throw new ArgumentNullException(nameof(file))).Context,
-            time))
-    {
-    }
-
-    public FileTimeCoordinate(Guid id, FileCoordinate file, TimeCoordinate time, FileShot shot)
-        : this(id, file, time)
-    {
-        AddShot(shot);
-    }
-
-    public FileTimeCoordinate(Guid id, FileShot shot, TimeCoordinate time)
-        : this(id, (shot ?? throw new ArgumentNullException(nameof(shot))).Start.File, time, shot)
-    {
-    }
+    public FileTimeCoordinate(Guid id, ContextBase context, Guid schemaId, FileCoordinate file, TimeSpan time)
+        : this(id, context, schemaId, file, new TimeCoordinate(Guid.CreateVersion7(), time)) { }
 
     public FileTimeCoordinate(Guid id, FileShot shot, TimeSpan time)
-        : this(id, (shot ?? throw new ArgumentNullException(nameof(shot))).Start.File, time)
+        : this(id, shot, new TimeCoordinate(Guid.CreateVersion7(), time)) { }
+
+    public FileTimeCoordinate(Guid id, FileShot shot, TimeCoordinate time)
+        : this(id, (shot ?? throw new ArgumentNullException(nameof(shot))).Start.Context,
+            shot.Start.SchemaId, shot.Start.File, time)
     {
         AddShot(shot);
     }
@@ -79,11 +60,12 @@ public sealed class FileTimeCoordinate : CoordinateBase, ICoordinate<FileTimeTol
         if (_shotLinks.Any(link => link.ShotId == shot.Id))
             return;
 
-        _shotLinks.Add(new FrameShot(Id, shot.Id, SchemaId, SourceId));
+        _shotLinks.Add(new FrameShot(Id, shot.Id));
     }
 
     internal bool SharesTimelineWith(FileTimeCoordinate other) =>
-        ContextId == other.ContextId && SchemaId == other.SchemaId && SourceId == other.SourceId;
+        ContextId == other.ContextId && SchemaId == other.SchemaId &&
+        string.Equals(File.Path, other.File.Path, StringComparison.Ordinal);
 
     protected override CoordinateRelation? CompareValuesCore(
         CoordinateBase other, ICoordinateTolerance? tolerance)
@@ -95,7 +77,7 @@ public sealed class FileTimeCoordinate : CoordinateBase, ICoordinate<FileTimeTol
         if (!SharesTimelineWith(point))
             return null;
 
-        Time.TryCompareValues(point.Time, ((FileTimeTolerance?)tolerance)?.Time, out var relation);
-        return relation;
+        return Time.Matches(point.Time, ((FileTimeTolerance?)tolerance)?.Time)
+            ? CoordinateRelation.Equal : CoordinateRelation.NotEqual;
     }
 }

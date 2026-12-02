@@ -9,10 +9,6 @@ public sealed class FileShot : IIdentifiable
     private FileShot() { }
 
     public Guid Id { get; private set; }
-    public Guid SchemaId { get; private set; }
-    public Guid SourceId { get; private set; }
-    public Guid StartId { get; private set; }
-    public Guid EndId { get; private set; }
 
     public FileTimeCoordinate Start { get; private set; } = null!;
     public FileTimeCoordinate End { get; private set; } = null!;
@@ -29,9 +25,5 @@ public sealed class FileShot : IIdentifiable
         Id = id;
         Start = bounds.Start;
         End = bounds.End;
-        StartId = Start.Id;
-        EndId = End.Id;
-        SchemaId = Start.SchemaId;
-        SourceId = Start.SourceId;
     }
 }

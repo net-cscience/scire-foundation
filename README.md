@@ -12,7 +12,17 @@ The repository provides stable contracts and runtime infrastructure for contexts
 | `SCIRE.Foundation.Plugins.Abstractions` | Plugin descriptions and plugin-facing contracts                          |
 | `SCIRE.Foundation.Runtime`              | Plugin loading, configuration, registration, and application composition |
 
-Only `SCIRE.Foundation.Abstractions` is currently implemented.
+## File timelines
+
+`FileTimeCoordinate` owns the context and schema of a point. It composes a `FileCoordinate` (stored path) and a `TimeCoordinate` (offset and tolerance). Construct a `FileShot` from two ordered points on the same timeline. A sampled point can belong to several shots through `AddShot`.
+
+```csharp
+var file = new FileCoordinate(Guid.NewGuid(), "./bin/clip.mp4");
+var start = new FileTimeCoordinate(Guid.NewGuid(), context, schemaId, file, TimeSpan.Zero);
+var end = new FileTimeCoordinate(Guid.NewGuid(), context, schemaId, file, TimeSpan.FromSeconds(2));
+var shot = new FileShot(Guid.NewGuid(), new FileTimeSpan(start, end));
+var sample = new FileTimeCoordinate(Guid.NewGuid(), shot, TimeSpan.FromSeconds(1));
+```
 
 ## Structure
 
