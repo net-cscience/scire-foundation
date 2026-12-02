@@ -1,45 +1,21 @@
-using SCIRE.Foundation.Abstractions.Context;
-using SCIRE.Foundation.Abstractions.Coordinates;
-using SCIRE.Foundation.Runtime.Sources;
+using SCIRE.Foundation.Abstractions.Identity;
 
 namespace SCIRE.Foundation.Runtime.Coordinates;
 
-/// <summary>A registered file in one collection schema.</summary>
-public sealed class FileCoordinate : CoordinateBase, IDiscreteCoordinate<Guid, ExactTolerance>
+/// <summary>The stored media locator of a file-time point, independent of source registration.</summary>
+public sealed class FileCoordinate : IIdentifiable
 {
     private FileCoordinate() { }
 
-    public Guid SchemaId { get; private set; }
-    public Guid SourceId { get; private set; }
+    public Guid Id { get; private set; }
+    public string Path { get; private set; } = null!;
 
-    public Guid Value => SourceId;
-    public ExactTolerance Tolerance => ExactTolerance.Instance;
-
-    public FileCoordinate(Guid id, ContextBase context, Guid schemaId, RegisteredFileSource source)
-        : base(id, context)
+    public FileCoordinate(Guid id, string path)
     {
-        ArgumentNullException.ThrowIfNull(source);
-
-        if (schemaId == Guid.Empty)
-            throw new ArgumentException("A file coordinate requires a schema ID.", nameof(schemaId));
-
-        if (source.ContextId != ContextId)
-            throw new ArgumentException("The file belongs to another context.", nameof(source));
-
-        SchemaId = schemaId;
-        SourceId = source.Id;
-    }
-
-    protected override CoordinateRelation? CompareValuesCore(
-        CoordinateBase other, ICoordinateTolerance? tolerance)
-    {
-        var file = (FileCoordinate)other;
-
-        if (file.SchemaId != SchemaId || tolerance is not (null or ExactTolerance))
-        {
-            return null;
-        }
-
-        return SourceId == file.SourceId ? CoordinateRelation.Equal : CoordinateRelation.NotEqual;
+        if (id == Guid.Empty)
+            throw new ArgumentException("A file axis requires an ID.", nameof(id));
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        Id = id;
+        Path = path;
     }
 }
