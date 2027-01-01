@@ -16,6 +16,15 @@ public sealed class RgbImageTests
     }
 
     [Fact]
+    public void BgraImportIgnoresAlphaAndSkipsPadding()
+    {
+        byte[] source = [3, 2, 1, 0, 99, 6, 5, 4, 255];
+        var image = RgbImage.FromBgra32(1, 2, source, stride: 5);
+        Assert.Equal(new byte[] { 1, 2, 3, 4, 5, 6 }, image.Pixels.ToArray());
+        Assert.Throws<ArgumentException>(() => RgbImage.FromBgra32(1, 2, source, stride: 6));
+    }
+
+    [Fact]
     public void OcrExportWritesOpaqueBgraAndPreservesPadding()
     {
         var image = RgbImage.FromRgb24(1, 2, [1, 2, 3, 4, 5, 6, 99]);

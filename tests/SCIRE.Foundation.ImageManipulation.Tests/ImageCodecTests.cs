@@ -5,6 +5,16 @@ namespace SCIRE.Foundation.ImageManipulation.Tests;
 public sealed class ImageCodecTests
 {
     [Fact]
+    public void DecodeCompositesTransparentPngOverBlackInRgbOrder()
+    {
+        // Independent RGBA fixture with half-transparent red, transparent green and opaque blue-grey.
+        var png = Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAMAAAABCAYAAAAb4BS0AAAAFUlEQVR4nGP4z8DQwPCfgUFAweE/ABmZA+7BW42HAAAAAElFTkSuQmCC");
+        var frame = ImageCodec.Decode(png);
+        Assert.Equal(new byte[] { 128, 0, 0, 0, 0, 0, 16, 32, 64 }, frame.Pixels.ToArray());
+    }
+
+    [Fact]
     public void PngPreservesEveryRgbSample()
     {
         var image = RgbImage.FromRgb24(2, 2, [255, 0, 0, 1, 2, 3, 0, 255, 0, 0, 0, 255]);
