@@ -37,7 +37,7 @@ public enum ImageFormat
     Png,
     /// <summary>Animated cursor.</summary>
     Ani,
-    /// <summary>High Efficiency Image File Format.</summary>
+    /// <summary>High Efficiency Image File Format. Output uses the AV1 codec and AVIF brand.</summary>
     Heif
 }
 

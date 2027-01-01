@@ -27,6 +27,8 @@ public sealed class RasterFormatTests
             pixels[128..].Fill(new Rgba32(255, 255, 255, 255));
         });
         var encoded = codec.Encode(new ImageSequence<Rgba32>([new(frame, TimeSpan.Zero)]), format);
+        if (format is ImageFormat.Heif or ImageFormat.Avif)
+            Assert.True(encoded.AsSpan(4).StartsWith("ftypavif"u8), "Expected an AV1 image in an AVIF container.");
         var result = codec.Decode(encoded, format);
         if (result is ImageReadError error)
             Assert.Fail($"{format} failed to decode: {error}");

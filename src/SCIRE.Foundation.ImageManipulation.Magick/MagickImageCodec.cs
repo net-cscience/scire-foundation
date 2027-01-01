@@ -10,9 +10,10 @@ public sealed partial class MagickImageCodec : ISequenceCodec
     {
         if (format == ImageFormat.Ani)
             return AniCapabilities();
-        return Coder(format) is { } coder
-            ? new CodecCapabilities(coder.SupportsReading, coder.SupportsWriting, coder.SupportsMultipleFrames)
-            : new CodecCapabilities(false, false, false);
+        var reader = Coder(format);
+        var writer = Writer(format);
+        return new CodecCapabilities(reader?.SupportsReading == true, writer?.SupportsWriting == true,
+            reader?.SupportsMultipleFrames == true && writer?.SupportsMultipleFrames == true);
     }
 
     /// <summary>Reads explicitly typed bytes and coalesces animated GIF and WebP frames onto their canvas.</summary>
@@ -82,7 +83,7 @@ public sealed partial class MagickImageCodec : ISequenceCodec
         ArgumentNullException.ThrowIfNull(sequence);
         if (format == ImageFormat.Ani)
             return EncodeAni(sequence);
-        if (Coder(format) is not { SupportsWriting: true } coder ||
+        if (Writer(format) is not { SupportsWriting: true } coder ||
             (sequence.Frames.Count > 1 && !coder.SupportsMultipleFrames))
             throw new NotSupportedException($"No writer for {sequence.Frames.Count} frame(s) of {format}.");
 
@@ -140,6 +141,10 @@ public sealed partial class MagickImageCodec : ISequenceCodec
         new(ImageReadErrorKind.PixelLimitExceeded, "Total frame or canvas pixels exceed the decoding limit.");
 
     private static ImageReadError Invalid(string message) => new(ImageReadErrorKind.InvalidData, message);
+
+    // HEIF specifies a container. The SCIRE writer uses AV1 and signals the AVIF brand.
+    private static IMagickFormatInfo? Writer(ImageFormat format) =>
+        Coder(format == ImageFormat.Heif ? ImageFormat.Avif : format);
 
     private static IMagickFormatInfo? Coder(ImageFormat format)
     {
