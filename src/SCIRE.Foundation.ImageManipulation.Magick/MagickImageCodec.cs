@@ -3,19 +3,25 @@ using ImageMagick;
 namespace SCIRE.Foundation.ImageManipulation.Magick;
 
 /// <summary>Optional raster codecs using the installed Magick.NET Q8 build and straight RGBA8 frames.</summary>
-public sealed class MagickImageCodec : ISequenceCodec
+public sealed partial class MagickImageCodec : ISequenceCodec
 {
-    /// <summary>Reports the native coder's advertised capabilities for an allowed raster format.</summary>
-    public CodecCapabilities GetCapabilities(ImageFormat format) =>
-        Coder(format) is { } coder
+    /// <summary>Reports available raster codecs, including ANI via the ICO and CUR readers.</summary>
+    public CodecCapabilities GetCapabilities(ImageFormat format)
+    {
+        if (format == ImageFormat.Ani)
+            return AniCapabilities();
+        return Coder(format) is { } coder
             ? new CodecCapabilities(coder.SupportsReading, coder.SupportsWriting, coder.SupportsMultipleFrames)
             : new CodecCapabilities(false, false, false);
+    }
 
     /// <summary>Reads explicitly typed bytes and coalesces animated GIF and WebP frames onto their canvas.</summary>
     public SequenceResult Decode(ReadOnlySpan<byte> encoded, ImageFormat format, DecodeLimits? limits = null)
     {
         limits ??= new DecodeLimits();
         limits.Validate();
+        if (format == ImageFormat.Ani)
+            return DecodeAni(encoded, limits);
         if (Coder(format) is not { SupportsReading: true } coder)
             return new ImageReadError(ImageReadErrorKind.UnsupportedFormat, $"No reader for {format}.");
         if (encoded.IsEmpty)
@@ -74,6 +80,8 @@ public sealed class MagickImageCodec : ISequenceCodec
     public byte[] Encode(ImageSequence<Rgba32> sequence, ImageFormat format)
     {
         ArgumentNullException.ThrowIfNull(sequence);
+        if (format == ImageFormat.Ani)
+            return EncodeAni(sequence);
         if (Coder(format) is not { SupportsWriting: true } coder ||
             (sequence.Frames.Count > 1 && !coder.SupportsMultipleFrames))
             throw new NotSupportedException($"No writer for {sequence.Frames.Count} frame(s) of {format}.");
@@ -92,7 +100,10 @@ public sealed class MagickImageCodec : ISequenceCodec
             if (format == ImageFormat.Gif)
                 image.GifDisposeMethod = GifDisposeMethod.Background;
         }
-        return images.ToByteArray(coder.Format);
+        var bytes = images.ToByteArray(coder.Format);
+        if (format == ImageFormat.Cur)
+            SetCursorDirectory(bytes);
+        return bytes;
     }
 
     private static ImageReadError? CheckSize(MagickImageCollection images, DecodeLimits limits, bool animated)

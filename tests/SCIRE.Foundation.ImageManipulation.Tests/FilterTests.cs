@@ -38,7 +38,8 @@ public sealed class FilterTests
     public void PixelationSamplesTheCenterOfEachClippedBlock()
     {
         var image = Image<Gray8>.FromBytes(4, 3, [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
-        Assert.Equal(new byte[] { 6, 6, 6, 8, 6, 6, 6, 8, 10, 10, 10, 12 }, image.Pixelate(3).PixelBytes.ToArray());
+        Assert.Equal(new byte[] { 6, 6, 6, 8, 6, 6, 6, 8, 6, 6, 6, 8 }, image.Pixelate(3).PixelBytes.ToArray());
+        Assert.Equal(new byte[] { 6, 6, 8, 8, 6, 6, 8, 8, 10, 10, 12, 12 }, image.Pixelate(2).PixelBytes.ToArray());
         Assert.All(image.Pixelate(int.MaxValue).Pixels.ToArray(), p => Assert.Equal(new Gray8(7), p));
     }
 

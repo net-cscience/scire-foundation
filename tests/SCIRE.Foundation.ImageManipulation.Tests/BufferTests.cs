@@ -53,7 +53,7 @@ public sealed class BufferTests
     public void MagickOperationsUseAPrivateRasterAndAllowNewDimensions()
     {
         var source = Image<Rgba32>.CopyFrom(2, 1, [new(10, 20, 30, 255), new(20, 40, 60, 255)]);
-        var result = source.ApplyMagick(frame => { frame.Negate(); frame.Rotate(90); });
+        var result = source.ApplyMagick(frame => { frame.Negate(ImageMagick.Channels.RGB); frame.Rotate(90); });
         Assert.Equal((1, 2), (result.Width, result.Height));
         Assert.Equal(new Rgba32(245, 235, 225, 255), result.Pixels[0]);
         Assert.Equal(new Rgba32(10, 20, 30, 255), source.Pixels[0]);
