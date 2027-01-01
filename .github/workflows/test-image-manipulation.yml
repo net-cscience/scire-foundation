@@ -1,0 +1,27 @@
+name: Test image manipulation
+
+on:
+  pull_request:
+    paths:
+      - 'src/SCIRE.Foundation.ImageManipulation*/**'
+      - 'tests/SCIRE.Foundation.ImageManipulation.Tests/**'
+      - 'SCIRE.Foundation.sln'
+      - '.github/workflows/test-image-manipulation.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: |
+            10.0.x
+            11.0.x
+      - run: dotnet test SCIRE.Foundation.sln -c Release --filter "Category!=DresLive"
+      - run: dotnet pack src/SCIRE.Foundation.ImageManipulation -c Release --no-restore
+      - run: dotnet pack src/SCIRE.Foundation.ImageManipulation.Codecs -c Release --no-restore
+      - run: dotnet pack src/SCIRE.Foundation.ImageManipulation.Magick -c Release --no-restore

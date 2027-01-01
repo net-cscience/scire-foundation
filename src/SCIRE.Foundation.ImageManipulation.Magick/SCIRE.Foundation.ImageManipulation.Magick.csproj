@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>true</IsPackable>
+        <Version>0.1.0-alpha.1</Version>
+        <Authors>net.cscience</Authors>
+        <Description>Optional multi-format raster and image sequence support for SCIRE via Magick.NET.</Description>
+        <RepositoryUrl>https://github.com/net-cscience/scire-foundation</RepositoryUrl>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../SCIRE.Foundation.ImageManipulation/SCIRE.Foundation.ImageManipulation.csproj" />
+        <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.2" />
+        <None Include="../SCIRE.Foundation.ImageManipulation/README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+</Project>

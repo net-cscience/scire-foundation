@@ -24,7 +24,9 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: "10.0.x"
+          dotnet-version: |
+            10.0.x
+            11.0.x
 
       - name: Show package version
         run: echo "Publishing version $PACKAGE_VERSION"
@@ -64,6 +66,36 @@ jobs:
         run: >
           dotnet pack
           src/SCIRE.Foundation.Service.Evaluation/SCIRE.Foundation.Service.Evaluation.csproj
+          --configuration Release
+          --no-restore
+          --output artifacts/packages
+          -p:ContinuousIntegrationBuild=true
+          -p:PackageVersion=$PACKAGE_VERSION
+
+      - name: Pack Image Manipulation
+        run: >
+          dotnet pack
+          src/SCIRE.Foundation.ImageManipulation/SCIRE.Foundation.ImageManipulation.csproj
+          --configuration Release
+          --no-restore
+          --output artifacts/packages
+          -p:ContinuousIntegrationBuild=true
+          -p:PackageVersion=$PACKAGE_VERSION
+
+      - name: Pack Image Codecs
+        run: >
+          dotnet pack
+          src/SCIRE.Foundation.ImageManipulation.Codecs/SCIRE.Foundation.ImageManipulation.Codecs.csproj
+          --configuration Release
+          --no-restore
+          --output artifacts/packages
+          -p:ContinuousIntegrationBuild=true
+          -p:PackageVersion=$PACKAGE_VERSION
+
+      - name: Pack Image Sequences
+        run: >
+          dotnet pack
+          src/SCIRE.Foundation.ImageManipulation.Magick/SCIRE.Foundation.ImageManipulation.Magick.csproj
           --configuration Release
           --no-restore
           --output artifacts/packages
