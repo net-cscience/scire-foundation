@@ -11,20 +11,21 @@ The repository provides stable contracts and runtime infrastructure for contexts
 | `SCIRE.Foundation.Abstractions`             | Core contracts and shared domain abstractions            |
 | `SCIRE.Foundation.Runtime`                  | Configuration, coordinates and application composition   |
 | `SCIRE.Foundation.Service.Evaluation`       | Evaluation submissions, logging and DRES integration     |
-| `SCIRE.Foundation.ImageManipulation`        | RGB frames, spatial windows, masks and resizing          |
+| `SCIRE.Foundation.ImageManipulation`        | Typed images, transforms, filters and tensor export      |
 | `SCIRE.Foundation.ImageManipulation.Codecs` | Optional JPEG and PNG support through SkiaSharp          |
+| `SCIRE.Foundation.ImageManipulation.Magick` | Optional image sequences and Magick.NET tools            |
 
 ## Image manipulation
 
-[SCIRE.Foundation.ImageManipulation](src/SCIRE.Foundation.ImageManipulation/README.md) provides immutable RGB frames, spatial crops and masks, and thumbnail transforms. Add `SCIRE.Foundation.ImageManipulation.Codecs` for JPEG and PNG.
+See the [API specification](docs/image-manipulation-api.md), [usage examples](src/SCIRE.Foundation.ImageManipulation/README.md) and [ImageSharp reference inventory](docs/image-manipulation-coverage.md). The imaging packages use .NET 11 and C# 15. All other packages still target .NET 10.
 
 ```csharp
 using SCIRE.Foundation.ImageManipulation;
 
-var frame = RgbImage.FromRgb24(width, height, rgbBytes);
+var frame = Image<Rgb24>.FromBytes(width, height, rgbBytes);
 var regions = SpatialGrid.ClipSpatial.GetRegions(width, height);
 var patch = frame.Extract(regions[0].Bounds);
-var thumbnail = frame.PadTo(390, 220);
+var thumbnail = frame.Resize(new Pad(390, 220));
 ```
 
 ## File timelines
@@ -48,7 +49,8 @@ scire-foundation/
 │   ├── SCIRE.Foundation.Service.Evaluation/
 │   ├── SCIRE.Foundation.Runtime/
 │   ├── SCIRE.Foundation.ImageManipulation/
-│   └── SCIRE.Foundation.ImageManipulation.Codecs/
+│   ├── SCIRE.Foundation.ImageManipulation.Codecs/
+│   └── SCIRE.Foundation.ImageManipulation.Magick/
 ├── tests/
 │   ├── SCIRE.Foundation.Abstractions.Tests/
 │   ├── SCIRE.Foundation.Service.Evaluation.Tests/
@@ -61,7 +63,7 @@ scire-foundation/
 
 Requirements:
 
-* .NET 10 SDK
+* .NET 11 SDK and .NET 10 runtime for existing tests
 
 Build and test:
 

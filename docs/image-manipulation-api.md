@@ -26,7 +26,7 @@ static void WriteRegion(Image<Rgb24> frame, SpatialRegion region, Span<float> ch
 }
 ```
 
-The core namespace is `SCIRE.Foundation.ImageManipulation`. It has no package dependencies. The optional `.Codecs` package provides `SkiaImageCodec` behind the first-frame codec interfaces. The optional `.Magick` package provides `MagickImageCodec` for explicit-format sequence operations. The signatures below omit access modifiers and generic constraints where the enclosing type makes them clear.
+The core namespace is `SCIRE.Foundation.ImageManipulation`. It has no package dependencies. The optional `.Codecs` package provides `SkiaImageCodec` behind the first-frame codec interfaces. The optional `.Magick` package provides `MagickImageCodec` for explicit-format sequence operations. Signatures omit access modifiers and repeat generic constraints only where needed. All pixel type arguments must be unmanaged and implement `IPixel<TSelf>`.
 
 ## 1. Pixels, buffers and lifetime
 
@@ -180,7 +180,7 @@ public interface ISequenceCodec
 
 `ImageSequence<TPixel>(IEnumerable<ImageFrame<TPixel>> frames, int repeatCount = 0)` snapshots a nonempty ordered list. Frames may have different sizes. Duration is nonnegative and zero denotes an untimed page. Zero repeats denotes infinite animation. Validate the combined pixel count and the frame count. Report `FrameLimitExceeded` for excessive sequences and reject unsupported multi-frame output.
 
-The format keys are `Ani`, `Bmp`, `Cur`, `Exr`, `Gif`, `Heif`, `Avif`, `Ico`, `Jpeg`, `JpegXl`, `Pbm`, `Pgm`, `Ppm`, `Png`, `Qoi`, `Tga`, `Tiff` and `Webp`. Query the adapter at runtime. Some families have multiple keys. The Q8 adapter is a raster interchange path. It quantizes HDR and high-depth files to RGBA8 and drops embedded metadata. A caller requiring exact HDR samples or metadata preservation must not use this path.
+The format keys are `Ani`, `Bmp`, `Cur`, `Exr`, `Gif`, `Heif`, `Avif`, `Ico`, `Jpeg`, `JpegXl`, `Pbm`, `Pgm`, `Ppm`, `Png`, `Qoi`, `Tga`, `Tiff` and `Webp`. Query the adapter at runtime. Some families have multiple keys. HEIF output follows the [reference AV1 writer](https://github.com/SixLabors/ImageSharp/blob/8263db6005fcba35f0576e4f57a4aacca09a724e/src/ImageSharp/Formats/Heif/HeifEncoder.cs) and writes an AVIF file. ANI preserves step order and timing at 1/60 s resolution, uses the largest raster per resource when reading and writes one top-left-hotspot cursor per step. ANI output requires infinite looping and frames up to 256 × 256. The Q8 adapter is a raster interchange path. It quantizes HDR and high-depth files to RGBA8 and drops embedded metadata. A caller requiring exact HDR samples or metadata preservation must not use this path.
 
 ## 6. Processing extensions
 
@@ -208,9 +208,38 @@ A processor can change dimensions. Row callbacks see writable rows of a fresh co
 | Neighborhood | `BoxBlur(radius)`, `GaussianBlur(sigma)`, `GaussianSharpen(sigma, amount)`, `DetectEdges()` |
 | Optional native processing | `ApplyMagick(Action<IMagickImage<byte>> operation)` works on an isolated RGBA8 copy. Callbacks are synchronous, must leave the native object alive and cannot retain it |
 
-## 7. Remaining parity contracts
+## 7. Tested scope and remaining parity contracts
 
-These are design targets. They are not exported in the initial packages.
+The [reference inventory](image-manipulation-coverage.md) defines the comparison set. The following tests exercise the implemented subset. All paths are relative to [the imaging test project](../tests/SCIRE.Foundation.ImageManipulation.Tests).
+
+| Area | Evidence | Limit |
+| --- | --- | --- |
+| Raster families | `RasterFormatTests`, `MagickImageCodecTests`, `ImageCodecTests`, `CodecContractTests`, `AniTests` | Basic examples for all 15 families. Only selected channel depths, variants and encoder parameters |
+| Sequences | Timed GIF and ANI, reordering, limits and malformed chunk checks | No APNG claim, full metadata round trip or custom cursor hotspots |
+| Processing | `TransformTests`, `FilterTests`, `ConvolutionTests`, `NativeProcessingTests`, `BufferTests` | Managed filters, convolution, geometry, masks and compositing, plus selected native operations. Other processing algorithms require their own conformance fixtures |
+| Precision | `PrecisionTests`, `BufferTests`, `RgbImageTests` | Eight managed pixel types, native I/O through RGBA8. All 65,536 grayscale levels tested through the managed conversion path |
+| Retrieval | `SpatialGridTests`, `TensorTests` | Region order, coordinate normalization, mask boundaries and CHW/HWC packing. No model execution |
+
+### Future interfaces
+
+The following declarations are design targets, separate from the exported APIs. The document layer must preserve information that an RGBA8 raster cannot represent. The policy types are open for review.
+
+```csharp
+public interface IDocumentCodec<TPixel> where TPixel : unmanaged, IPixel<TPixel>
+{
+    CodecCapabilities GetCapabilities(ImageFormat format);
+    ValueTask<IdentifyResult> IdentifyAsync(Stream input, CancellationToken cancellationToken);
+    ValueTask<DocumentResult<TPixel>> ReadAsync(Stream input, DocumentReadOptions options,
+        CancellationToken cancellationToken);
+    ValueTask WriteAsync(Stream output, ImageDocument<TPixel> document,
+        DocumentWriteOptions options, CancellationToken cancellationToken);
+}
+
+public union DocumentResult<TPixel>(ImageDocument<TPixel>, ImageReadError)
+    where TPixel : unmanaged, IPixel<TPixel>;
+```
+
+Identify and read start at the current stream position. Identification should restore a seekable stream to that position. For non-seekable streams a bounded prefix reader must return the consumed bytes to the decoder. A cancelled write may have emitted a prefix. The caller controls atomic publication.
 
 | Extension | Required semantics before shipping |
 | --- | --- |
