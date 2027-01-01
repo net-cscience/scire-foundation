@@ -1,8 +1,10 @@
 # SCIRE image manipulation API
 
-This specification covers still images and individual video frames in SCIRE Foundation. A frame may come from a reused FFmpeg buffer, a rendered view, or an encoded image. Consumers own frame timing, file I/O, model execution and source identifiers.
+The long-term target is feature parity with the [pinned ImageSharp inventory](image-manipulation-coverage.md). It covers 15 format families, 59 processing method names and 44 pixel types. This specification defines the first implementation and the interfaces for extending it. A matching format name alone does not establish subtype, precision or behavioral parity.
 
-The two imaging packages target **.NET 11 and C# 15**. See [supported runtimes](https://dotnet.microsoft.com/en-us/download/dotnet) and [union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union). Existing .NET 10 applications must retarget before referencing them. Other Foundation packages keep their current targets.
+This API handles stills, image sequences and individual video frames in SCIRE Foundation. A frame may come from a reused FFmpeg buffer, a rendered view, or an encoded image. Consumers own frame timing, file I/O, model execution and source identifiers.
+
+The imaging packages target **.NET 11 and C# 15**. See [supported runtimes](https://dotnet.microsoft.com/en-us/download/dotnet) and [union types](https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/union). Existing .NET 10 applications must retarget before referencing them. Other Foundation packages keep their current targets.
 
 ## Start with the caller
 
@@ -24,13 +26,15 @@ static void WriteRegion(Image<Rgb24> frame, SpatialRegion region, Span<float> ch
 }
 ```
 
-The core namespace is `SCIRE.Foundation.ImageManipulation`. It has no package dependencies. The optional `.Codecs` package provides `SkiaImageCodec` behind the two core codec interfaces. The signatures below omit access modifiers and generic constraints where the enclosing type makes them clear.
+The core namespace is `SCIRE.Foundation.ImageManipulation`. It has no package dependencies. The optional `.Codecs` package provides `SkiaImageCodec` behind the first-frame codec interfaces. The optional `.Magick` package provides `MagickImageCodec` for explicit-format sequence operations. The signatures below omit access modifiers and generic constraints where the enclosing type makes them clear.
 
 ## 1. Pixels, buffers and lifetime
 
 ```csharp
 public interface IPixel<TSelf> where TSelf : unmanaged, IPixel<TSelf>
 {
+    Vector4 ToVector4();
+    static abstract TSelf FromVector4(Vector4 rgba);
     Rgba32 ToRgba32();
     static abstract TSelf FromRgba32(Rgba32 color);
 }
@@ -46,6 +50,7 @@ public interface IReadOnlyImage<TPixel> where TPixel : unmanaged, IPixel<TPixel>
 | Type | Contract |
 | --- | --- |
 | `Rgb24`, `Rgba32`, `Bgra32`, `Gray8` | Packed bytes in the declared channel order. Straight alpha. Gray uses rounded BT.601 luma |
+| `Gray16`, `Rgb48`, `Rgba64`, `RgbaVector` | Native-endian 16-bit channels or four floats. Normalized vector conversion preserves extended range until conversion to bounded channels |
 | `Image<TPixel>` | Sealed, immutable owner implementing `IReadOnlyImage<TPixel>`. Top-down, contiguous rows. Read-only `Pixels` and `PixelBytes` spans |
 | `ImageView<TPixel>` | Read-only ref struct borrowing bytes for synchronous use. A slice keeps its parent's stride. Copy before reuse of the source buffer or asynchronous work |
 | `PixelRect(X, Y, Width, Height)` | Integer pixel coordinates from the top left. Positive extents. Right and bottom exclusive |
@@ -157,9 +162,69 @@ static Image<Rgb24> ReadFrame(IImageDecoder decoder, ReadOnlySpan<byte> data) =>
 
 Malformed or unrecognized content returns `InvalidData`, a recognized unsupported codec returns `UnsupportedFormat`, and an oversized raster returns `PixelLimitExceeded`. Invalid arguments throw `ArgumentException` or a subtype. Empty default request unions are invalid. Implementations must always return a populated result. Case records keep union dispatch at request boundaries, outside pixel loops.
 
-## 5. Interop, compatibility and acceptance
+## 5. Sequences and codec selection
 
-Only the optional native adapter may use pointers. For synchronous decode, pin the input span, create a non-owning Skia data view, and dispose the codec and view before unpinning. This removes the extra copy of the entire encoded input. No pointer may escape the call or cross an await. Keep the managed core safe. Any future unsafe pixel loop must beat a checked reference on representative frames and pass byte comparisons for odd widths, padding, edges and tails.
+```csharp
+public sealed record ImageFrame<TPixel>(Image<TPixel> Image, TimeSpan Duration);
+public sealed record DecodeLimits(int MaxPixels = 64_000_000, int MaxFrames = 128);
+public sealed record CodecCapabilities(bool CanRead, bool CanWrite, bool MultipleFrames);
+public union SequenceResult(ImageSequence<Rgba32>, ImageReadError);
+
+public interface ISequenceCodec
+{
+    CodecCapabilities GetCapabilities(ImageFormat format);
+    SequenceResult Decode(ReadOnlySpan<byte> encoded, ImageFormat format, DecodeLimits? limits = null);
+    byte[] Encode(ImageSequence<Rgba32> sequence, ImageFormat format);
+}
+```
+
+`ImageSequence<TPixel>(IEnumerable<ImageFrame<TPixel>> frames, int repeatCount = 0)` snapshots a nonempty ordered list. Frames may have different sizes. Duration is nonnegative and zero denotes an untimed page. Zero repeats denotes infinite animation. Validate the combined pixel count and the frame count. Report `FrameLimitExceeded` for excessive sequences and reject unsupported multi-frame output.
+
+The format keys are `Ani`, `Bmp`, `Cur`, `Exr`, `Gif`, `Heif`, `Avif`, `Ico`, `Jpeg`, `JpegXl`, `Pbm`, `Pgm`, `Ppm`, `Png`, `Qoi`, `Tga`, `Tiff` and `Webp`. Query the adapter at runtime. Some families have multiple keys. The Q8 adapter is a raster interchange path. It quantizes HDR and high-depth files to RGBA8 and drops embedded metadata. A caller requiring exact HDR samples or metadata preservation must not use this path.
+
+## 6. Processing extensions
+
+```csharp
+public interface IImageProcessor<TPixel> where TPixel : unmanaged, IPixel<TPixel>
+{
+    Image<TPixel> Process(IReadOnlyImage<TPixel> source);
+}
+
+public delegate void PixelRowOperation<TPixel>(int y, Span<TPixel> row) where TPixel : unmanaged;
+
+// Image<TPixel>
+Image<TPixel> Apply(IImageProcessor<TPixel> processor)
+Image<TPixel> ProcessRows(PixelRowOperation<TPixel> operation)
+Image<TPixel> DrawImage(Image<TPixel> foreground, int x, int y, float opacity = 1)
+Image<TPixel> Convolve(ReadOnlySpan<float> kernel, int width, int height)
+```
+
+A processor can change dimensions. Row callbacks see writable rows of a fresh copy, from top to bottom, for the duration of the call. Drawing clips at canvas edges and uses straight-alpha source-over. Standard operations are chainable and return the same pixel type.
+
+| Family | First operations |
+| --- | --- |
+| Color | `Brightness(factor)`, `Contrast(factor)`, `Saturate(factor)`, `Opacity(factor)`, `Invert()`, `Grayscale()` |
+| Binarization and effects | `BinaryThreshold(threshold)`, `Pixelate(blockSize)` |
+| Neighborhood | `BoxBlur(radius)`, `GaussianBlur(sigma)`, `GaussianSharpen(sigma, amount)`, `DetectEdges()` |
+| Optional native processing | `ApplyMagick(Action<IMagickImage<byte>> operation)` works on an isolated RGBA8 copy. Callbacks are synchronous, must leave the native object alive and cannot retain it |
+
+## 7. Remaining parity contracts
+
+These are design targets. They are not exported in the initial packages.
+
+| Extension | Required semantics before shipping |
+| --- | --- |
+| `ImageDocument<TPixel>` | Pair a sequence with immutable document and frame metadata, stored orientation, resolution, profile payloads, frame offset, disposal and blend rules. Preserve unknown payloads when the target codec supports them |
+| `IDocumentCodec<TPixel>` | Identify, read and write typed documents with explicit metadata and precision policies. Report unsupported precision before any narrowing. Provide cancellable stream operations, leave caller streams open, and bound non-seekable buffering |
+| Encoder settings | Use records per format for compression, profiles, palettes, chroma, lossless modes, bit depth, interlacing and sequence options. Validate options against the selected writer ahead of encoding |
+| Processor catalog | Add processors from the [inventory](image-manipulation-coverage.md#processing-extensions) with explicit algorithm variants, bounds and alpha rules. Compare against independent golden outputs and document deviations |
+| Pixel and storage extensions | Add packed, premultiplied and high-depth formats with explicit conversion tests. Preserve exact unsigned 32-bit channel values outside normalized float conversion. Add segmented owners behind row access before supporting frames larger than one array |
+
+A family counts as complete only after independent fixtures verify both directions, failure handling, and the relevant variants in the inventory. Native availability queries are useful for dispatch and insufficient for that claim.
+
+## 8. Interop, compatibility and acceptance
+
+Only the optional Skia adapter may use pointers. For synchronous decode, pin the input span, create a non-owning Skia data view, and dispose the codec and view before unpinning. This removes the extra copy of the entire encoded input. No pointer may escape the call or cross an await. Keep the managed core safe. Any future unsafe pixel loop must beat a checked reference on representative frames and pass byte comparisons for odd widths, padding, edges and tails.
 
 The initial PR's `RgbImage` and static `ImageCodec` remain convenience APIs. Their existing source calls retain opaque RGB, ignored alpha on raw BGRA import, black compositing on decode, and exceptions for invalid encoded data. The new interfaces expose explicit failure results and alpha-preserving images.
 
