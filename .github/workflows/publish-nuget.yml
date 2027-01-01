@@ -70,6 +70,26 @@ jobs:
           -p:ContinuousIntegrationBuild=true
           -p:PackageVersion=$PACKAGE_VERSION
 
+      - name: Pack Image Manipulation
+        run: >
+          dotnet pack
+          src/SCIRE.Foundation.ImageManipulation/SCIRE.Foundation.ImageManipulation.csproj
+          --configuration Release
+          --no-restore
+          --output artifacts/packages
+          -p:ContinuousIntegrationBuild=true
+          -p:PackageVersion=$PACKAGE_VERSION
+
+      - name: Pack Image Codecs
+        run: >
+          dotnet pack
+          src/SCIRE.Foundation.ImageManipulation.Codecs/SCIRE.Foundation.ImageManipulation.Codecs.csproj
+          --configuration Release
+          --no-restore
+          --output artifacts/packages
+          -p:ContinuousIntegrationBuild=true
+          -p:PackageVersion=$PACKAGE_VERSION
+
       - name: Configure GitHub Packages
         run: >
           dotnet nuget add source

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <Nullable>enable</Nullable>
+        <IsPackable>true</IsPackable>
+        <Version>0.1.0-alpha.1</Version>
+        <Authors>net.cscience</Authors>
+        <Description>Optional JPEG and PNG support for SCIRE RGB frames using SkiaSharp.</Description>
+        <RepositoryUrl>https://github.com/net-cscience/scire-foundation</RepositoryUrl>
+        <GenerateDocumentationFile>true</GenerateDocumentationFile>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="../SCIRE.Foundation.ImageManipulation/SCIRE.Foundation.ImageManipulation.csproj" />
+        <PackageReference Include="SkiaSharp" Version="4.159.0" />
+        <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
+        <None Include="../SCIRE.Foundation.ImageManipulation/README.md" Pack="true" PackagePath="/" />
+    </ItemGroup>
+</Project>

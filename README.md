@@ -6,11 +6,26 @@ The repository provides stable contracts and runtime infrastructure for contexts
 
 ## Packages
 
-| Package                                 | Purpose                                                                  |
-| --------------------------------------- | ------------------------------------------------------------------------ |
-| `SCIRE.Foundation.Abstractions`         | Core contracts and shared domain abstractions                            |
-| `SCIRE.Foundation.Plugins.Abstractions` | Plugin descriptions and plugin-facing contracts                          |
-| `SCIRE.Foundation.Runtime`              | Plugin loading, configuration, registration, and application composition |
+| Package                                     | Purpose                                                  |
+| ------------------------------------------- | -------------------------------------------------------- |
+| `SCIRE.Foundation.Abstractions`             | Core contracts and shared domain abstractions            |
+| `SCIRE.Foundation.Runtime`                  | Configuration, coordinates and application composition   |
+| `SCIRE.Foundation.Service.Evaluation`       | Evaluation submissions, logging and DRES integration     |
+| `SCIRE.Foundation.ImageManipulation`        | RGB frames, spatial windows, masks and resizing          |
+| `SCIRE.Foundation.ImageManipulation.Codecs` | Optional JPEG and PNG support through SkiaSharp          |
+
+## Image manipulation
+
+[SCIRE.Foundation.ImageManipulation](src/SCIRE.Foundation.ImageManipulation/README.md) provides immutable RGB frames, spatial crops and masks, and thumbnail transforms. Add `SCIRE.Foundation.ImageManipulation.Codecs` for JPEG and PNG.
+
+```csharp
+using SCIRE.Foundation.ImageManipulation;
+
+var frame = RgbImage.FromRgb24(width, height, rgbBytes);
+var regions = SpatialGrid.ClipSpatial.GetRegions(width, height);
+var patch = frame.Extract(regions[0].Bounds);
+var thumbnail = frame.PadTo(390, 220);
+```
 
 ## File timelines
 
@@ -30,15 +45,16 @@ var sample = new FileTimeCoordinate(Guid.NewGuid(), shot, TimeSpan.FromSeconds(1
 scire-foundation/
 ├── src/
 │   ├── SCIRE.Foundation.Abstractions/
-│   ├── SCIRE.Foundation.Plugins.Abstractions/
-│   └── SCIRE.Foundation.Runtime/
+│   ├── SCIRE.Foundation.Service.Evaluation/
+│   ├── SCIRE.Foundation.Runtime/
+│   ├── SCIRE.Foundation.ImageManipulation/
+│   └── SCIRE.Foundation.ImageManipulation.Codecs/
 ├── tests/
 │   ├── SCIRE.Foundation.Abstractions.Tests/
-│   ├── SCIRE.Foundation.Plugins.Abstractions.Tests/
-│   └── SCIRE.Foundation.Runtime.Tests/
-├── docs/
-│   └── context/
-└── SCIRE.Foundation.slnx
+│   ├── SCIRE.Foundation.Service.Evaluation.Tests/
+│   ├── SCIRE.Foundation.Runtime.Tests/
+│   └── SCIRE.Foundation.ImageManipulation.Tests/
+└── SCIRE.Foundation.sln
 ```
 
 ## Development
