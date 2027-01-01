@@ -18,6 +18,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SCIRE.Foundation.ImageManip
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SCIRE.Foundation.ImageManipulation.Tests", "tests\SCIRE.Foundation.ImageManipulation.Tests\SCIRE.Foundation.ImageManipulation.Tests.csproj", "{DEC39104-3608-41B6-A50D-BA28D9B0D00E}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SCIRE.Foundation.ImageManipulation.Magick", "src\SCIRE.Foundation.ImageManipulation.Magick\SCIRE.Foundation.ImageManipulation.Magick.csproj", "{C3671EF7-A589-4F8D-9102-E9D6FF38DD17}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -60,5 +62,9 @@ Global
 		{DEC39104-3608-41B6-A50D-BA28D9B0D00E}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{DEC39104-3608-41B6-A50D-BA28D9B0D00E}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{DEC39104-3608-41B6-A50D-BA28D9B0D00E}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C3671EF7-A589-4F8D-9102-E9D6FF38DD17}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C3671EF7-A589-4F8D-9102-E9D6FF38DD17}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C3671EF7-A589-4F8D-9102-E9D6FF38DD17}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C3671EF7-A589-4F8D-9102-E9D6FF38DD17}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

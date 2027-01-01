@@ -1,124 +1,50 @@
+using System.Runtime.InteropServices;
+
 namespace SCIRE.Foundation.ImageManipulation;
 
-/// <summary>An opaque color in red, green, blue order. The default value is black.</summary>
-public readonly record struct Rgb24(byte R, byte G, byte B);
-
-/// <summary>A top-left pixel origin and size. The right and bottom edges are exclusive.</summary>
-public readonly record struct PixelRect(int X, int Y, int Width, int Height);
-
-/// <summary>
-/// An immutable, top-down RGB24 frame. Each transformation preserves its source.
-/// The frame owns its bytes, so the decoder can immediately reuse its input buffer.
-/// </summary>
+/// <summary>Convenience API for callers using packed RGB24 bytes. The typed image owns the same storage.</summary>
 public sealed partial class RgbImage
 {
-    private readonly byte[] _pixels;
+    /// <summary>Wraps a typed image without copying.</summary>
+    public RgbImage(Image<Rgb24> image) => Image = image ?? throw new ArgumentNullException(nameof(image));
 
-    private RgbImage(int width, int height)
-    {
-        CheckSize(width, height);
-        Width = width;
-        Height = height;
-        _pixels = new byte[width * height * 3];
-    }
+    /// <summary>The underlying typed raster.</summary>
+    public Image<Rgb24> Image { get; }
 
     /// <summary>Width in pixels.</summary>
-    public int Width { get; }
+    public int Width => Image.Width;
 
     /// <summary>Height in pixels.</summary>
-    public int Height { get; }
+    public int Height => Image.Height;
 
-    /// <summary>All pixel bytes in row-major RGB order, without row padding.</summary>
-    public ReadOnlySpan<byte> Pixels => _pixels;
+    /// <summary>Packed, row-major RGB bytes.</summary>
+    public ReadOnlySpan<byte> Pixels => Image.PixelBytes;
 
-    /// <summary>Copies RGB24 pixels. Stride is in bytes and defaults to a tightly packed row.</summary>
-    public static RgbImage FromRgb24(int width, int height, ReadOnlySpan<byte> pixels, int stride = 0)
-    {
-        CheckSize(width, height);
-        var rowBytes = width * 3;
-        stride = CheckStride(stride, rowBytes, height, pixels.Length, nameof(pixels));
-        var image = new RgbImage(width, height);
-        if (stride == rowBytes)
-            pixels[..image._pixels.Length].CopyTo(image._pixels);
-        else
-            for (var y = 0; y < height; y++)
-                pixels.Slice(y * stride, rowBytes).CopyTo(image.Row(y));
+    /// <summary>Returns the packed RGB bytes of a single row.</summary>
+    public ReadOnlySpan<byte> GetRow(int y) => MemoryMarshal.AsBytes(Image.GetRow(y));
 
-        return image;
-    }
+    /// <summary>Copies RGB24 input. Zero stride selects packed rows.</summary>
+    public static RgbImage FromRgb24(int width, int height, ReadOnlySpan<byte> pixels, int stride = 0) =>
+        new(Image<Rgb24>.FromBytes(width, height, pixels, stride));
 
-    /// <summary>
-    /// Copies the color channels from BGRA32, ignoring alpha. Premultiplied input gives
-    /// colors composited over black. Stride is in bytes and defaults to a packed row.
-    /// </summary>
+    /// <summary>Copies BGRA color channels and ignores alpha. Stride is in bytes.</summary>
     public static RgbImage FromBgra32(int width, int height, ReadOnlySpan<byte> pixels, int stride = 0)
     {
-        CheckSize(width, height);
-        if (width > int.MaxValue / 4)
-            throw new ArgumentOutOfRangeException(nameof(width), "A BGRA row exceeds the span limit.");
-        stride = CheckStride(stride, width * 4, height, pixels.Length, nameof(pixels));
-        var image = new RgbImage(width, height);
-        for (var y = 0; y < height; y++)
-        {
-            var source = pixels.Slice(y * stride, width * 4);
-            var target = image.Row(y);
-            for (var x = 0; x < width; x++)
-            {
-                target[3 * x] = source[4 * x + 2];
-                target[3 * x + 1] = source[4 * x + 1];
-                target[3 * x + 2] = source[4 * x];
-            }
-        }
-        return image;
+        var input = new ImageView<Bgra32>(width, height, pixels, stride);
+        return new RgbImage(Image<Rgb24>.ConvertFrom(input));
     }
 
-    /// <summary>Returns the packed RGB bytes of one zero-based row.</summary>
-    public ReadOnlySpan<byte> GetRow(int y)
-    {
-        if ((uint)y >= (uint)Height)
-            throw new ArgumentOutOfRangeException(nameof(y));
-        return Row(y);
-    }
-
-    /// <summary>Writes opaque BGRA32 pixels, preserving any padding between rows. Stride is in bytes.</summary>
+    /// <summary>Writes opaque BGRA directly into the supplied buffer, preserving any padding.</summary>
     public void CopyBgra32To(Span<byte> destination, int stride = 0)
     {
-        if (Width > int.MaxValue / 4)
-            throw new ArgumentOutOfRangeException(nameof(destination), "A BGRA row exceeds the span limit.");
-
-        stride = CheckStride(stride, Width * 4, Height, destination.Length, nameof(destination));
+        ImageBuffer.CheckSize<Bgra32>(Width, Height);
+        stride = ImageBuffer.CheckStride(Width * 4, Height, stride, destination.Length, nameof(destination));
         for (var y = 0; y < Height; y++)
         {
-            var source = Row(y);
-            var target = destination.Slice(y * stride, Width * 4);
+            var row = Image.GetRow(y);
+            var output = MemoryMarshal.Cast<byte, Bgra32>(destination.Slice(y * stride, Width * 4));
             for (var x = 0; x < Width; x++)
-            {
-                target[4 * x] = source[3 * x + 2];
-                target[4 * x + 1] = source[3 * x + 1];
-                target[4 * x + 2] = source[3 * x];
-                target[4 * x + 3] = 255;
-            }
+                output[x] = Bgra32.FromRgba32(row[x].ToRgba32());
         }
-    }
-
-    private Span<byte> Row(int y) => _pixels.AsSpan(y * Width * 3, Width * 3);
-
-    private static void CheckSize(int width, int height)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        if (width > Array.MaxLength / 3 / height)
-            throw new ArgumentOutOfRangeException(nameof(width), "The RGB image exceeds the array limit.");
-    }
-
-    private static int CheckStride(int stride, int rowBytes, int height, int length, string buffer)
-    {
-        if (stride == 0)
-            stride = rowBytes;
-        if (stride < rowBytes)
-            throw new ArgumentOutOfRangeException(nameof(stride), "Stride must cover a full row.");
-        if ((long)(height - 1) * stride + rowBytes > length)
-            throw new ArgumentException("The buffer does not contain all pixel rows.", buffer);
-        return stride;
     }
 }

@@ -79,3 +79,21 @@ public sealed class SpatialGrid
         return Math.Min(length - 1, (int)Math.Round((start + position * step) * length));
     }
 }
+
+/// <summary>Fractional image edges in [0, 1], with exclusive right and bottom edges.</summary>
+public readonly record struct NormalizedRect(double Left, double Top, double Right, double Bottom);
+
+/// <summary>Converts pixel coordinates to relative image coordinates.</summary>
+public static class PixelRectExtensions
+{
+    /// <summary>Normalizes a nonempty rectangle against the dimensions of its source image.</summary>
+    public static NormalizedRect Normalize(this PixelRect bounds, int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        bounds.Validate(width, height);
+        return new NormalizedRect(
+            (double)bounds.X / width, (double)bounds.Y / height,
+            (double)(bounds.X + bounds.Width) / width, (double)(bounds.Y + bounds.Height) / height);
+    }
+}
